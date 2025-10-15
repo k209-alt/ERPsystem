@@ -1,0 +1,16 @@
+telebot
+sqlite
+os
+re
+threading
+time
+logging
+base64
+requests
+datetime
+collections
+io
+reportlab
+dotenv
+flask
+flask_session

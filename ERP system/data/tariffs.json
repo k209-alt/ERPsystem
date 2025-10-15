@@ -1,0 +1,18 @@
+{
+
+    "business_lite": {
+        "website": false
+    },
+    "the_bussines": {
+        "website": false
+    },
+    "business_plus": {
+        "website": true
+    },
+    "bussines_pro": {
+        "website": false
+    },
+    "business_premium": {
+        "website": true
+    }
+}

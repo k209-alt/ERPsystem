@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Онлайн-касса {{ company }}</title>
+  <meta charset="utf-8">
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      margin: 20px;
+      background: #f5f6f7;
+      color: #333;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 25px;
+    }
+    h1 {
+      font-size: 22px;
+      color: #222;
+    }
+    .logout {
+      background: #dc3545;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 6px;
+      text-decoration: none;
+      transition: 0.2s;
+    }
+    .logout:hover { background: #b02a37; }
+
+    #barcode {
+      width: 260px;
+      padding: 10px;
+      font-size: 16px;
+      border: 1px solid #bbb;
+      border-radius: 6px;
+      outline: none;
+    }
+    #barcode:focus {
+      border-color: #007bff;
+      box-shadow: 0 0 5px rgba(0,123,255,0.5);
+    }
+    button {
+      padding: 10px 15px;
+      margin: 5px;
+      border: none;
+      border-radius: 6px;
+      font-size: 15px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+
+    #addBtn { background: #007bff; color: white; }
+    #checkoutBtn {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      font-size: 18px;
+      background: #28a745;
+      color: white;
+      border-radius: 8px;
+      margin-top: 20px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 20px;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    th {
+      background: #007bff;
+      color: white;
+      padding: 12px;
+      font-size: 16px;
+    }
+    td {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+      text-align: center;
+    }
+    td:nth-child(3), td:nth-child(4) {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .qty-btn {
+      background: #007bff;
+      color: white;
+      padding: 5px 10px;
+      border-radius: 3px;
+      margin: 0 3px;
+    }
+    .remove-btn {
+      background: #dc3545;
+      color: white;
+      padding: 5px 10px;
+      border-radius: 3px;
+    }
+    #total {
+      text-align: right;
+      margin-top: 20px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🛒 Онлайн-касса — {{ company }}</h1>
+    <a href="/logout" class="logout">Выйти</a>
+  </header>
+
+  <div style="text-align:center;">
+    <input type="text" id="barcode" placeholder="Введите штрих-код">
+    <button id="addBtn" onclick="addToCart()">➕ Добавить</button>
+  </div>
+
+  <table id="cart">
+    <tr><th>Товар</th><th>Кол-во</th><th>Цена</th><th>Сумма</th><th>❌</th></tr>
+  </table>
+
+  <h2 id="total">ИТОГО: 0 so'm</h2>
+  <button id="checkoutBtn" onclick="checkout()">Закрыть чек</button>
+
+  <script>
+    function renderCart(cart) {
+      let html = "<tr><th>Товар</th><th>Кол-во</th><th>Цена</th><th>Сумма</th><th>❌</th></tr>";
+      let total = 0;
+
+      for (let pid in cart) {
+        let item = cart[pid];
+        let price = item.price;
+        let disc = item.discount || 0;
+        let finalPrice = disc > 0 ? Math.round(price * (100 - disc) / 100) : price;
+        let sum = finalPrice * item.qty;
+        total += sum;
+
+        html += `<tr>
+          <td>${item.name}</td>
+          <td>
+            <button class="qty-btn" onclick="updateQty('${pid}', ${item.qty-1})">-</button>
+            ${item.qty}
+            <button class="qty-btn" onclick="updateQty('${pid}', ${item.qty+1})">+</button>
+          </td>
+          <td>
+            ${disc > 0
+              ? `<span style="text-decoration:line-through;color:#888;">${price.toLocaleString("ru-RU")}</span>
+                 <b style="color:#28a745;">${finalPrice.toLocaleString("ru-RU")}</b>`
+              : `${price.toLocaleString("ru-RU")}`}
+          </td>
+          <td>${sum.toLocaleString("ru-RU")}</td>
+          <td><button class="remove-btn" onclick="removeFromCart('${pid}')">❌</button></td>
+        </tr>`;
+      }
+
+      $("#cart").html(html);
+      $("#total").text("ИТОГО: " + total.toLocaleString("ru-RU") + " so'm");
+    }
+
+    function addToCart() {
+      let pid = $("#barcode").val();
+      if(!pid) return;
+      $.post("/add_to_cart", JSON.stringify({product_id: pid}), function(data){
+        if(data.success) {
+          renderCart(data.cart);
+          beep();
+        } else {
+          alert(data.message);
+        }
+        $("#barcode").val("").focus();
+      }, "json").fail(function(xhr){
+        alert("❌ Ошибка сервера: " + xhr.status);
+      });
+    }
+
+    function updateQty(pid, qty) {
+      $.post("/update_qty", JSON.stringify({product_id: pid, qty: qty}), function(data){
+        renderCart(data.cart);
+      }, "json").fail(function(xhr){
+        alert("❌ Ошибка сервера: " + xhr.status);
+      });
+    }
+
+    function removeFromCart(pid) {
+      $.post("/remove_from_cart", JSON.stringify({product_id: pid}), function(data){
+        renderCart(data.cart);
+      }, "json").fail(function(xhr){
+        alert("❌ Ошибка сервера: " + xhr.status);
+      });
+    }
+
+    function checkout() {
+      $.post("/checkout", {}, function(data){
+        if(data.success) {
+          alert("✅ Чек №" + data.receipt_id + " сохранён. Сумма: " + Number(data.total).toLocaleString("ru-RU") + " so'm");
+          renderCart({});
+          $("#total").text("ИТОГО: 0 so'm");
+          if (data.pdf) window.open(data.pdf, "_blank");
+        } else {
+          alert(data.message);
+        }
+      }, "json").fail(function(xhr){
+        alert("❌ Ошибка сервера: " + xhr.status);
+      });
+    }
+
+    function beep() {
+      let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      let oscillator = audioCtx.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+      oscillator.connect(audioCtx.destination);
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + 0.1);
+    }
+
+    $("#barcode").on("keyup", function(e){
+      if(e.key === "Enter"){
+        addToCart();
+      }
+    });
+    $(document).ready(function(){ $("#barcode").focus(); });
+    $.ajaxSetup({contentType: "application/json"});
+  </script>
+</body>
+</html>
